@@ -1,0 +1,265 @@
+openapi: 3.0.3
+info:
+  title: Espessia API
+  version: 1.0.0
+  description: REST API untuk katalog, pesanan, akun penjual, dan gambar Espessia.
+servers:
+  - url: /api
+paths:
+  /menu:
+    get:
+      tags: [Menu]
+      summary: Ambil menu produk dan topping yang tersedia
+      responses:
+        '200':
+          description: Daftar menu berhasil diambil
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /orders:
+    post:
+      tags: [Orders]
+      summary: Buat pesanan baru
+      security:
+        - sessionAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOrder'
+      responses:
+        '201':
+          description: Pesanan berhasil dibuat
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /orders/mine:
+    get:
+      tags: [Orders]
+      summary: Ambil riwayat pesanan milik pengguna login
+      security:
+        - sessionAuth: []
+      responses:
+        '200':
+          description: Riwayat pesanan pengguna
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /admin/dashboard:
+    get:
+      tags: [Admin]
+      summary: Ambil ringkasan dashboard penjual
+      security:
+        - sessionAuth: []
+      responses:
+        '200':
+          description: Data dashboard penjual
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /admin/orders/{order}:
+    patch:
+      tags: [Admin]
+      summary: Perbarui status pesanan
+      security:
+        - sessionAuth: []
+      parameters:
+        - $ref: '#/components/parameters/OrderId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [menunggu, diproses, diantar, selesai, dibatalkan]
+      responses:
+        '200':
+          description: Status pesanan diperbarui
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /admin/products:
+    get:
+      tags: [Admin]
+      summary: Ambil seluruh produk
+      security:
+        - sessionAuth: []
+      responses:
+        '200':
+          description: Daftar produk
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Admin]
+      summary: Tambah produk
+      security:
+        - sessionAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProductInput'
+      responses:
+        '201':
+          description: Produk berhasil dibuat
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /admin/toppings:
+    get:
+      tags: [Admin]
+      summary: Ambil seluruh topping
+      security:
+        - sessionAuth: []
+      responses:
+        '200':
+          description: Daftar topping
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Admin]
+      summary: Tambah topping
+      security:
+        - sessionAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ToppingInput'
+      responses:
+        '201':
+          description: Topping berhasil dibuat
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+components:
+  securitySchemes:
+    sessionAuth:
+      type: apiKey
+      in: cookie
+      name: laravel_session
+      description: Autentikasi session Laravel; sertakan CSRF token untuk request perubahan data.
+  parameters:
+    OrderId:
+      name: order
+      in: path
+      required: true
+      schema:
+        type: integer
+  responses:
+    Unauthorized:
+      description: Pengguna belum login
+    Forbidden:
+      description: Pengguna tidak memiliki izin penjual
+    ValidationError:
+      description: Payload tidak valid
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
+              errors:
+                type: object
+    TooManyRequests:
+      description: Batas request terlampaui
+  schemas:
+    CreateOrder:
+      type: object
+      required: [customer_name, customer_phone, delivery_method, items]
+      properties:
+        customer_name:
+          type: string
+          minLength: 2
+          maxLength: 100
+        customer_phone:
+          type: string
+          maxLength: 20
+        delivery_method:
+          type: string
+          enum: [pickup, delivery]
+        pickup_point:
+          type: string
+          enum: [Rumah Nathan, Kampus]
+        home_address:
+          type: string
+          maxLength: 150
+        items:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            type: object
+            required: [product_id, quantity]
+            properties:
+              product_id:
+                type: integer
+              quantity:
+                type: integer
+                minimum: 1
+                maximum: 20
+              topping_ids:
+                type: array
+                maxItems: 10
+                items:
+                  type: integer
+    ProductInput:
+      type: object
+      required: [flavor_name, base_price, color_hex, type]
+      properties:
+        flavor_name:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 500
+        base_price:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        color_hex:
+          type: string
+          pattern: '^#[0-9a-fA-F]{6}$'
+        type:
+          type: string
+          enum: [default, custom]
+        is_available:
+          type: boolean
+        image:
+          type: string
+          format: binary
+    ToppingInput:
+      type: object
+      required: [topping_name, category, price, color_hex]
+      properties:
+        topping_name:
+          type: string
+          maxLength: 100
+        category:
+          type: string
+          enum: [topping, sauce, side]
+        price:
+          type: integer
+          minimum: 0
+          maximum: 100000
+        color_hex:
+          type: string
+          pattern: '^#[0-9a-fA-F]{6}$'
+        is_available:
+          type: boolean
+        image:
+          type: string
+          format: binary

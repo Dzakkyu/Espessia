@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreToppingRequest;
+use App\Http\Requests\UpdateToppingRequest;
 use App\Models\Topping;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Gate;
 
 class ToppingController extends Controller
 {
@@ -14,8 +16,10 @@ class ToppingController extends Controller
         return response()->json(Topping::all());
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(StoreToppingRequest $request): JsonResponse
     {
+        Gate::authorize('create', Topping::class);
+
         return response()->json($this->save($request, new Topping), 201);
     }
 
@@ -24,13 +28,16 @@ class ToppingController extends Controller
         return response()->json($topping);
     }
 
-    public function update(Request $request, Topping $topping): JsonResponse
+    public function update(UpdateToppingRequest $request, Topping $topping): JsonResponse
     {
+        Gate::authorize('update', $topping);
+
         return response()->json($this->save($request, $topping));
     }
 
     public function destroy(Topping $topping): JsonResponse
     {
+        Gate::authorize('delete', $topping);
         if ($topping->orderItemToppings()->exists()) {
             return response()->json(['message' => 'Topping sudah dipakai dalam pesanan; tandai habis.'], 422);
         }
@@ -41,8 +48,8 @@ class ToppingController extends Controller
 
     private function save(Request $request, Topping $topping): Topping
     {
-        $data = $request->validate(['topping_name' => ['required', 'string', 'max:100'], 'category' => ['required', Rule::in(['topping', 'sauce', 'side'])], 'price' => ['required', 'numeric', 'min:0'], 'color_hex' => ['required', 'regex:/^#[0-9a-fA-F]{6}$/'], 'is_available' => ['sometimes', 'boolean'], 'image' => ['nullable', 'image', 'max:4096']]);
-        $data['price'] = (int) round((float) $data['price']);
+        $data = $request->validated();
+        $data['price'] = (int) round((float) ($data['price'] ?? $topping->price));
         if ($request->hasFile('image')) {
             $image = $request->file('image');
             $data['image_data'] = $image->getContent();

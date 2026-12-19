@@ -32,7 +32,7 @@ test('authenticated buyer order uses database prices and persists selected toppi
     $product = Product::create(['flavor_name' => 'Matcha', 'description' => 'Tea', 'base_price' => 6500, 'color_hex' => '#7eaa78', 'image_url' => '', 'is_available' => true]);
     $topping = Topping::create(['topping_name' => 'Chips', 'category' => 'topping', 'price' => 1000, 'color_hex' => '#59311e', 'image_url' => '', 'is_available' => true]);
 
-    $this->actingAs($buyer)->postJson('/api/orders', ['customer_name' => 'Budi', 'customer_phone' => '081234567891', 'delivery_method' => 'delivery', 'pickup_point' => 'Poskamling RT 03 - 16.00', 'items' => [['product_id' => $product->id, 'quantity' => 1, 'topping_ids' => [$topping->id]]]])
+    $this->actingAs($buyer)->postJson('/api/orders', ['customer_name' => 'Budi', 'customer_phone' => '081234567891', 'delivery_method' => 'delivery', 'home_address' => 'Jl. Contoh No. 10', 'items' => [['product_id' => $product->id, 'quantity' => 1, 'topping_ids' => [$topping->id]]]])
         ->assertCreated()->assertJsonStructure(['order_code']);
 
     $this->assertDatabaseHas('orders', ['user_id' => $buyer->id, 'customer_name' => 'Budi', 'total_amount' => 9500, 'status' => 'menunggu']);

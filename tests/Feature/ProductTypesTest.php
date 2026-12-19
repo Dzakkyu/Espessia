@@ -18,8 +18,9 @@ test('menu separates ready-made products from custom builder flavors', function 
 
 test('ready-made product can be ordered without custom toppings', function () {
     $readyMade = Product::create(['flavor_name' => 'Es Cokelat Siap', 'description' => 'Siap santap', 'base_price' => 8000, 'color_hex' => '#74452f', 'type' => 'default', 'is_available' => true]);
+    $buyer = User::create(['name' => 'Budi', 'email' => 'budi@example.com', 'password' => 'password123', 'role' => 'pembeli']);
 
-    $this->postJson('/api/orders', ['customer_name' => 'Budi', 'customer_phone' => '081234567891', 'delivery_method' => 'pickup', 'pickup_point' => 'Warung Bu Siti', 'items' => [['product_id' => $readyMade->id, 'quantity' => 2]]])
+    $this->actingAs($buyer)->postJson('/api/orders', ['customer_name' => 'Budi', 'customer_phone' => '081234567891', 'delivery_method' => 'pickup', 'pickup_point' => 'Rumah Nathan', 'items' => [['product_id' => $readyMade->id, 'quantity' => 2]]])
         ->assertCreated();
 
     $this->assertDatabaseHas('orders', ['customer_name' => 'Budi', 'total_amount' => 16000]);
@@ -29,11 +30,12 @@ test('custom products still accept toppings and ready-made products reject them'
     $custom = Product::create(['flavor_name' => 'Vanila', 'description' => 'Rasa dasar', 'base_price' => 6000, 'color_hex' => '#fff0d7', 'type' => 'custom', 'is_available' => true]);
     $readyMade = Product::create(['flavor_name' => 'Es Cokelat Siap', 'description' => 'Siap santap', 'base_price' => 8000, 'color_hex' => '#74452f', 'type' => 'default', 'is_available' => true]);
     $topping = Topping::create(['topping_name' => 'Meses', 'category' => 'topping', 'price' => 1000, 'color_hex' => '#51301e', 'is_available' => true]);
-    $payload = ['customer_name' => 'Budi', 'customer_phone' => '081234567891', 'delivery_method' => 'pickup', 'pickup_point' => 'Warung Bu Siti', 'items' => [['product_id' => $custom->id, 'quantity' => 1, 'topping_ids' => [$topping->id]]]];
+    $buyer = User::create(['name' => 'Budi', 'email' => 'budi@example.com', 'password' => 'password123', 'role' => 'pembeli']);
+    $payload = ['customer_name' => 'Budi', 'customer_phone' => '081234567891', 'delivery_method' => 'pickup', 'pickup_point' => 'Rumah Nathan', 'items' => [['product_id' => $custom->id, 'quantity' => 1, 'topping_ids' => [$topping->id]]]];
 
-    $this->postJson('/api/orders', $payload)->assertCreated();
+    $this->actingAs($buyer)->postJson('/api/orders', $payload)->assertCreated();
     $payload['items'][0]['product_id'] = $readyMade->id;
-    $this->postJson('/api/orders', $payload)->assertUnprocessable();
+    $this->actingAs($buyer)->postJson('/api/orders', $payload)->assertUnprocessable();
 });
 
 test('seller can create products by type and guests cannot manage catalog', function () {

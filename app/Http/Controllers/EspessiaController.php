@@ -2,6 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\CreateOrderRequest;
+use App\Http\Requests\LoginRequest;
+use App\Http\Requests\RegisterRequest;
+use App\Http\Requests\UpdateOrderStatusRequest;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderItemTopping;
@@ -13,6 +17,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -30,9 +35,9 @@ class EspessiaController extends Controller
         return view('admin', ['mode' => 'login']);
     }
 
-    public function authenticate(Request $request): RedirectResponse
+    public function authenticate(LoginRequest $request): RedirectResponse
     {
-        $credentials = $request->validate(['email' => ['required', 'email'], 'password' => ['required', 'string']]);
+        $credentials = $request->validated();
         if (! Auth::attempt($credentials)) {
             return back()->withErrors(['email' => 'Email atau kata sandi tidak cocok.'])->onlyInput('email');
         }
@@ -41,9 +46,9 @@ class EspessiaController extends Controller
         return redirect()->intended(Auth::user()->role === 'penjual' ? '/admin/dashboard' : '/');
     }
 
-    public function register(Request $request): RedirectResponse
+    public function register(RegisterRequest $request): RedirectResponse
     {
-        $data = $request->validate(['name' => ['required', 'string', 'max:100'], 'phone' => ['nullable', 'string', 'max:20'], 'email' => ['required', 'email', 'max:100', 'unique:users,email'], 'password' => ['required', 'string', 'min:8', 'confirmed']]);
+        $data = $request->validated();
         $data['role'] = 'pembeli';
         $user = User::create($data);
         Auth::login($user);
@@ -66,17 +71,10 @@ class EspessiaController extends Controller
         return response()->json(['products' => Product::where('is_available', true)->where('type', 'custom')->get(), 'default_products' => Product::where('is_available', true)->where('type', 'default')->get(), 'toppings' => Topping::where('is_available', true)->get()]);
     }
 
-    public function createOrder(Request $request): JsonResponse
+    public function createOrder(CreateOrderRequest $request): JsonResponse
     {
-        $data = $request->validate([
-            'customer_name' => ['required', 'string', 'max:100'], 'customer_phone' => ['required', 'string', 'max:20'],
-            'delivery_method' => ['required', Rule::in(['pickup', 'delivery'])],
-            'pickup_point' => [Rule::requiredIf($request->input('delivery_method') === 'pickup'), 'string', Rule::in(['Rumah Nathan', 'Kampus'])],
-            'home_address' => [Rule::requiredIf($request->input('delivery_method') === 'delivery'), 'string', 'max:150'],
-            'items' => ['required', 'array', 'min:1'], 'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
-            'items.*.quantity' => ['required', 'integer', 'min:1', 'max:20'], 'items.*.topping_ids' => ['sometimes', 'array', 'max:10'],
-            'items.*.topping_ids.*' => ['integer', 'distinct', 'exists:toppings,id'],
-        ]);
+        Gate::authorize('create', Order::class);
+        $data = $request->validated();
         $productIds = collect($data['items'])->pluck('product_id')->unique();
         $products = Product::whereIn('id', $productIds)->where('is_available', true)->get()->keyBy('id');
         if ($products->count() !== $productIds->count()) {
@@ -166,9 +164,10 @@ class EspessiaController extends Controller
         return response()->json($topping);
     }
 
-    public function orderStatus(Request $request, Order $order): JsonResponse
+    public function orderStatus(UpdateOrderStatusRequest $request, Order $order): JsonResponse
     {
-        $data = $request->validate(['status' => ['required', Rule::in(['menunggu', 'diproses', 'diantar', 'selesai', 'dibatalkan'])]]);
+        Gate::authorize('update', $order);
+        $data = $request->validated();
         $order->update($data);
 
         return response()->json($order);

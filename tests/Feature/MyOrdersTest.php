@@ -1,8 +1,7 @@
-﻿<?php
+<?php
 
 use App\Models\Order;
 use App\Models\OrderItem;
-use App\Models\OrderItemTopping;
 use App\Models\Product;
 use App\Models\Topping;
 use App\Models\User;
@@ -27,10 +26,9 @@ test('signed-in buyer checkout creates order visible in history', function () {
     $product = Product::create(['flavor_name' => 'Matcha', 'description' => 'Tea', 'base_price' => 6500, 'color_hex' => '#7eaa78', 'image_url' => '']);
     $topping = Topping::create(['topping_name' => 'Chips', 'category' => 'topping', 'price' => 1000, 'color_hex' => '#59311e', 'image_url' => '']);
 
-    $response = $this->actingAs($buyer)->postJson('/api/orders', ['customer_name' => 'Budi', 'customer_phone' => '081234567891', 'delivery_method' => 'pickup', 'pickup_point' => 'Warung Bu Siti - 17.00', 'items' => [['product_id' => $product->id, 'quantity' => 1, 'topping_ids' => [$topping->id]]]]);
+    $response = $this->actingAs($buyer)->postJson('/api/orders', ['customer_name' => 'Budi', 'customer_phone' => '081234567891', 'delivery_method' => 'pickup', 'pickup_point' => 'Rumah Nathan', 'items' => [['product_id' => $product->id, 'quantity' => 1, 'topping_ids' => [$topping->id]]]]);
 
     $response->assertCreated()->assertJsonStructure(['order_code']);
     $this->assertDatabaseHas('orders', ['user_id' => $buyer->id, 'customer_name' => 'Budi', 'total_amount' => 7500]);
     $this->get('/my-orders')->assertOk()->assertSee($response->json('order_code'))->assertSee('Matcha')->assertSee('Chips');
 });
-
