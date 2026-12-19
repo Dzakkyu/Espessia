@@ -29,6 +29,7 @@ jobs:
       - run: cp .env.example .env
       - run: php artisan key:generate --no-interaction
       - run: php artisan migrate --force --no-interaction
+      - run: php artisan db:seed --class=DatabaseSeeder --no-interaction
 
       - name: Run Pint
         run: vendor/bin/pint --dirty --format agent
