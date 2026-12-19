@@ -46,6 +46,11 @@
 <section class="empty"><div class="empty-mark" aria-hidden="true">✦</div><h2>Belum ada pesanan</h2><p>Pesanan yang kamu buat akan muncul di sini.</p><a class="button" href="/">Mulai meracik es</a></section>
 @endforelse
 </div>
+@if($orders->hasPages())
+<nav class="pagination" aria-label="Paginasi pesanan" style="display:flex;justify-content:center;gap:8px;margin-top:20px">
+    {{ $orders->onEachSide(1)->links() }}
+</nav>
+@endif
 </main>
 </div>
 </body>

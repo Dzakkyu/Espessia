@@ -3,6 +3,7 @@
 use App\Http\Controllers\EspessiaController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ToppingController;
+use App\Http\Resources\OrderResource;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\Topping;
@@ -30,18 +31,18 @@ Route::middleware('web')->group(function (): void {
 
     Route::middleware('auth')->group(function (): void {
         Route::post('/orders', [EspessiaController::class, 'createOrder'])->middleware('throttle:api-order');
-        Route::get('/orders/mine', fn (Request $request) => response()->json(
+        Route::get('/orders/mine', fn (Request $request) => OrderResource::collection(
             $request->user()->orders()
                 ->with('items.product', 'items.toppings.topping')
                 ->latest()
-                ->get()
-        )->header('Cache-Control', 'no-store'))->middleware('throttle:api-seller-read');
+                ->paginate(10)
+        )->response()->header('Cache-Control', 'no-store'))->middleware('throttle:api-seller-read');
 
         Route::middleware('seller')->group(function (): void {
             Route::middleware('throttle:api-seller-read')->group(function (): void {
                 Route::get('/admin/dashboard', [EspessiaController::class, 'dashboard']);
-                Route::get('/admin/orders', fn () => response()->json(
-                    Order::with('items.product', 'items.toppings.topping')->latest()->get()
+                Route::get('/admin/orders', fn () => OrderResource::collection(
+                    Order::with('items.product', 'items.toppings.topping')->latest()->paginate(20)
                 ));
             });
             Route::middleware('throttle:api-seller-write')->group(function (): void {

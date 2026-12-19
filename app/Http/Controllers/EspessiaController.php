@@ -6,6 +6,8 @@ use App\Http\Requests\CreateOrderRequest;
 use App\Http\Requests\LoginRequest;
 use App\Http\Requests\RegisterRequest;
 use App\Http\Requests\UpdateOrderStatusRequest;
+use App\Http\Resources\ProductResource;
+use App\Http\Resources\ToppingResource;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderItemTopping;
@@ -16,8 +18,11 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -66,9 +71,67 @@ class EspessiaController extends Controller
         return redirect('/');
     }
 
+    public function forgotPasswordForm(): View
+    {
+        return view('auth.forgot-password');
+    }
+
+    public function sendResetLink(Request $request): RedirectResponse
+    {
+        $credentials = $request->validate([
+            'email' => ['required', 'email:rfc', 'max:100', 'exists:users,email'],
+        ]);
+
+        $status = Password::sendResetLink($credentials);
+
+        return $status === Password::RESET_LINK_SENT
+            ? back()->with('status', 'Tautan reset kata sandi telah dikirim.')
+            : back()->withErrors(['email' => 'Kami tidak dapat mengirim tautan reset.']);
+    }
+
+    public function resetPasswordForm(string $token, Request $request): View
+    {
+        return view('auth.reset-password', [
+            'token' => $token,
+            'email' => $request->query('email', ''),
+        ]);
+    }
+
+    public function resetPassword(Request $request): RedirectResponse
+    {
+        $credentials = $request->validate([
+            'token' => ['required', 'string'],
+            'email' => ['required', 'email:rfc', 'max:100', 'exists:users,email'],
+            'password' => ['required', 'string', 'min:8', 'max:255', 'confirmed'],
+        ]);
+
+        $status = Password::reset(
+            $credentials,
+            function (User $user, string $password): void {
+                $user->forceFill([
+                    'password' => Hash::make($password),
+                ])->save();
+            }
+        );
+
+        return $status === Password::PASSWORD_RESET
+            ? redirect()->route('login')->with('status', 'Kata sandi berhasil diperbarui.')
+            : back()->withErrors(['email' => 'Tautan reset tidak valid atau sudah kedaluwarsa.']);
+    }
+
     public function menu(): JsonResponse
     {
-        return response()->json(['products' => Product::where('is_available', true)->where('type', 'custom')->get(), 'default_products' => Product::where('is_available', true)->where('type', 'default')->get(), 'toppings' => Topping::where('is_available', true)->get()]);
+        $menu = Cache::remember('espessia.menu', now()->addMinutes(10), fn (): array => [
+            'products' => Product::where('is_available', true)->where('type', 'custom')->get(),
+            'default_products' => Product::where('is_available', true)->where('type', 'default')->get(),
+            'toppings' => Topping::where('is_available', true)->get(),
+        ]);
+
+        return response()->json([
+            'products' => ProductResource::collection($menu['products'])->resolve(),
+            'default_products' => ProductResource::collection($menu['default_products'])->resolve(),
+            'toppings' => ToppingResource::collection($menu['toppings'])->resolve(),
+        ]);
     }
 
     public function createOrder(CreateOrderRequest $request): JsonResponse
@@ -117,7 +180,7 @@ class EspessiaController extends Controller
 
     public function myOrders(Request $request): View
     {
-        return view('orders', ['orders' => $request->user()->orders()->with('items.product', 'items.toppings.topping')->latest()->get()]);
+        return view('orders', ['orders' => $request->user()->orders()->with('items.product', 'items.toppings.topping')->latest()->paginate(10)]);
     }
 
     public function dashboard(): JsonResponse
@@ -131,8 +194,8 @@ class EspessiaController extends Controller
             'orders_today' => Order::whereDate('created_at', today())->count(),
             'products' => Product::where('is_available', true)->count(), 'toppings' => Topping::where('is_available', true)->count(),
             'best_selling_products' => $productsSold, 'favorite_toppings' => $toppingsSold,
-            'products_list' => Product::all(), 'toppings_list' => Topping::all(),
-            'orders_list' => Order::with('items.product', 'items.toppings.topping')->latest()->limit(100)->get(),
+            'products_list' => Product::paginate(50), 'toppings_list' => Topping::paginate(50),
+            'orders_list' => Order::with('items.product', 'items.toppings.topping')->latest()->paginate(20),
         ]);
     }
 

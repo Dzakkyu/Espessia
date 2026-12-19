@@ -32,3 +32,25 @@ test('signed-in buyer checkout creates order visible in history', function () {
     $this->assertDatabaseHas('orders', ['user_id' => $buyer->id, 'customer_name' => 'Budi', 'total_amount' => 7500]);
     $this->get('/my-orders')->assertOk()->assertSee($response->json('order_code'))->assertSee('Matcha')->assertSee('Chips');
 });
+
+test('buyer order history API paginates results', function () {
+    $buyer = User::create(['name' => 'Budi', 'email' => 'budi-pages@example.com', 'password' => 'password123', 'role' => 'pembeli']);
+
+    foreach (range(1, 12) as $number) {
+        Order::create([
+            'user_id' => $buyer->id,
+            'customer_name' => 'Budi',
+            'customer_phone' => '081234567891',
+            'order_code' => 'ESP-PAGE-'.$number,
+            'delivery_method' => 'pickup',
+            'pickup_point' => 'Rumah Nathan',
+            'total_amount' => 6000,
+            'status' => 'menunggu',
+        ]);
+    }
+
+    $this->actingAs($buyer)->getJson('/api/orders/mine')
+        ->assertOk()
+        ->assertJsonCount(10, 'data')
+        ->assertJsonPath('links.next', fn ($url) => is_string($url));
+});

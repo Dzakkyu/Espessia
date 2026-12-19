@@ -6,6 +6,15 @@ info:
 servers:
   - url: /api
 paths:
+  /health:
+    get:
+      tags: [Operations]
+      summary: Periksa status database dan cache
+      responses:
+        '200':
+          description: Semua dependency sehat
+        '503':
+          description: Salah satu dependency tidak sehat
   /menu:
     get:
       tags: [Menu]
