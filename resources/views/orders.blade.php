@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="csrf-token" content="{{ csrf_token() }}">
-<title>Riwayat Pesanan | Espassia</title>
+<title>Riwayat Pesanan | Espessia</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Fredoka:wght@400;500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
@@ -16,7 +16,7 @@
 <div class="shell">
 <header class="band">
 <div class="topbar">
-<a class="brand" href="/">ES PASSIA</a>
+<a class="brand" href="/">ESPESSIA</a>
 <nav class="nav" aria-label="Navigasi utama">
 <a href="/#builder">Rakit Es Potong</a>
 <form class="logout" id="logout" action="/logout" method="post">@csrf<button type="submit">Keluar</button></form>

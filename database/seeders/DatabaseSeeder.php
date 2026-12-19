@@ -11,7 +11,7 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        User::updateOrCreate(['email' => 'admin@espassia.com'], ['name' => 'Admin Espassia', 'phone' => '081234567890', 'role' => 'penjual', 'password' => 'admin123']);
+        User::updateOrCreate(['email' => 'admin@espessia.com'], ['name' => 'Admin Espessia', 'phone' => '081234567890', 'role' => 'penjual', 'password' => 'admin123']);
         User::updateOrCreate(['email' => 'budi@gmail.com'], ['name' => 'Budi Santoso', 'phone' => '081234567891', 'role' => 'pembeli', 'password' => 'budi123']);
 
         foreach ([

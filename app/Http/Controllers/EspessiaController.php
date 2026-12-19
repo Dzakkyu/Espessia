@@ -18,7 +18,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
-class EspassiaController extends Controller
+class EspessiaController extends Controller
 {
     public function home(): View
     {
@@ -141,7 +141,11 @@ class EspassiaController extends Controller
     public function saveProduct(Request $request, ?Product $product = null): JsonResponse
     {
         $data = $request->validate(['flavor_name' => ['required', 'string', 'max:100'], 'description' => ['nullable', 'string'], 'base_price' => ['required', 'integer', 'min:0'], 'color_hex' => ['required', 'regex:/^#[0-9a-fA-F]{6}$/'], 'is_available' => ['sometimes', 'boolean'], 'image' => ['nullable', 'image', 'max:4096']]);
-        $data['image_url'] = $request->file('image')?->store('products', 'public') ?? ($product?->image_url ?? '');
+        if ($request->hasFile('image')) {
+            $image = $request->file('image');
+            $data['image_data'] = $image->getContent();
+            $data['image_mime'] = $image->getMimeType();
+        }
         unset($data['image']);
         $product ? $product->update($data) : $product = Product::create($data);
 
@@ -151,7 +155,11 @@ class EspassiaController extends Controller
     public function saveTopping(Request $request, ?Topping $topping = null): JsonResponse
     {
         $data = $request->validate(['topping_name' => ['required', 'string', 'max:100'], 'category' => ['required', Rule::in(['topping', 'sauce', 'side'])], 'price' => ['required', 'integer', 'min:0'], 'color_hex' => ['required', 'regex:/^#[0-9a-fA-F]{6}$/'], 'is_available' => ['sometimes', 'boolean'], 'image' => ['nullable', 'image', 'max:4096']]);
-        $data['image_url'] = $request->file('image')?->store('toppings', 'public') ?? ($topping?->image_url ?? '');
+        if ($request->hasFile('image')) {
+            $image = $request->file('image');
+            $data['image_data'] = $image->getContent();
+            $data['image_mime'] = $image->getMimeType();
+        }
         unset($data['image']);
         $topping ? $topping->update($data) : $topping = Topping::create($data);
 

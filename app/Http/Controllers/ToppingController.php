@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Topping;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 class ToppingController extends Controller
@@ -35,9 +34,6 @@ class ToppingController extends Controller
         if ($topping->orderItemToppings()->exists()) {
             return response()->json(['message' => 'Topping sudah dipakai dalam pesanan; tandai habis.'], 422);
         }
-        if ($topping->image_url) {
-            Storage::disk('public')->delete($topping->image_url);
-        }
         $topping->delete();
 
         return response()->json(['deleted' => true]);
@@ -48,10 +44,9 @@ class ToppingController extends Controller
         $data = $request->validate(['topping_name' => ['required', 'string', 'max:100'], 'category' => ['required', Rule::in(['topping', 'sauce', 'side'])], 'price' => ['required', 'numeric', 'min:0'], 'color_hex' => ['required', 'regex:/^#[0-9a-fA-F]{6}$/'], 'is_available' => ['sometimes', 'boolean'], 'image' => ['nullable', 'image', 'max:4096']]);
         $data['price'] = (int) round((float) $data['price']);
         if ($request->hasFile('image')) {
-            if ($topping->image_url) {
-                Storage::disk('public')->delete($topping->image_url);
-            }
-            $data['image_url'] = $request->file('image')->store('toppings', 'public');
+            $image = $request->file('image');
+            $data['image_data'] = $image->getContent();
+            $data['image_mime'] = $image->getMimeType();
         }
         unset($data['image']);
         $topping->fill($data)->save();

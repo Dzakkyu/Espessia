@@ -8,7 +8,6 @@ use App\Models\Topping;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
 
@@ -53,7 +52,6 @@ test('seller can permanently delete a ready-to-sell product while retaining orde
 });
 
 test('seller can upload product and topping images with decimal prices', function () {
-    Storage::fake('public');
     $seller = User::create(['name' => 'Admin', 'email' => 'upload@example.com', 'phone' => '081234567890', 'password' => 'password123', 'role' => 'penjual']);
 
     $this->actingAs($seller)->post('/api/admin/products', [
@@ -61,14 +59,20 @@ test('seller can upload product and topping images with decimal prices', functio
         'image' => UploadedFile::fake()->image('product.jpg'),
     ])->assertCreated()->assertJsonPath('base_price', 6501);
 
-    Storage::disk('public')->assertExists('products/product.jpg');
+    $product = Product::where('flavor_name', 'Cokelat')->first();
+    expect($product->image_data)->not->toBeNull();
+    expect($product->image_mime)->toStartWith('image/');
+    $this->get('/api/products/'.$product->id.'/image')->assertOk()->assertHeader('Content-Type', $product->image_mime);
 
     $this->actingAs($seller)->post('/api/admin/toppings', [
         'topping_name' => 'Meses', 'category' => 'topping', 'price' => '1000.50', 'color_hex' => '#51301e',
         'image' => UploadedFile::fake()->image('topping.jpg'),
     ])->assertCreated()->assertJsonPath('price', 1001);
 
-    Storage::disk('public')->assertExists('toppings/topping.jpg');
+    $topping = Topping::where('topping_name', 'Meses')->first();
+    expect($topping->image_data)->not->toBeNull();
+    expect($topping->image_mime)->toStartWith('image/');
+    $this->get('/api/toppings/'.$topping->id.'/image')->assertOk()->assertHeader('Content-Type', $topping->image_mime);
 });
 
 test('buyer login redirects to builder and buyer cannot access seller dashboard', function () {

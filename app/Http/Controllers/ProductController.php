@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Product;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 
 class ProductController extends Controller
 {
@@ -31,9 +30,6 @@ class ProductController extends Controller
 
     public function destroy(Product $product): JsonResponse
     {
-        if ($product->image_url) {
-            Storage::disk('public')->delete($product->image_url);
-        }
         $product->delete();
 
         return response()->json(['deleted' => true]);
@@ -45,10 +41,9 @@ class ProductController extends Controller
         $data['base_price'] = (int) round((float) $data['base_price']);
         $data['description'] ??= '';
         if ($request->hasFile('image')) {
-            if ($product->image_url) {
-                Storage::disk('public')->delete($product->image_url);
-            }
-            $data['image_url'] = $request->file('image')->store('products', 'public');
+            $image = $request->file('image');
+            $data['image_data'] = $image->getContent();
+            $data['image_mime'] = $image->getMimeType();
         }
         unset($data['image']);
         $product->fill($data)->save();
