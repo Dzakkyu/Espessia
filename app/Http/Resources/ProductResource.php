@@ -19,6 +19,7 @@ class ProductResource extends JsonResource
             'flavor_name' => $this->flavor_name,
             'description' => $this->description,
             'base_price' => (int) $this->base_price,
+            'stock' => (int) $this->stock,
             'color_hex' => $this->color_hex,
             'image_url' => $this->image_url,
             'is_available' => (bool) $this->is_available,

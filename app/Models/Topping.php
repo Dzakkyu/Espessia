@@ -10,7 +10,7 @@ class Topping extends Model
 {
     public $timestamps = false;
 
-    protected $fillable = ['topping_name', 'category', 'price', 'color_hex', 'image_url', 'image_data', 'image_mime', 'is_available'];
+    protected $fillable = ['topping_name', 'category', 'price', 'stock', 'color_hex', 'image_url', 'image_data', 'image_mime', 'is_available'];
 
     protected $hidden = ['image_data', 'image_mime'];
 

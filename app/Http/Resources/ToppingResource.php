@@ -19,6 +19,7 @@ class ToppingResource extends JsonResource
             'topping_name' => $this->topping_name,
             'category' => $this->category,
             'price' => (int) $this->price,
+            'stock' => (int) $this->stock,
             'color_hex' => $this->color_hex,
             'image_url' => $this->image_url,
             'is_available' => (bool) $this->is_available,

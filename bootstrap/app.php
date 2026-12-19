@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\RequestContext;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SellerMiddleware;
 use Illuminate\Foundation\Application;
@@ -17,6 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias(['seller' => SellerMiddleware::class]);
         $middleware->append(SecurityHeaders::class);
+        $middleware->append(RequestContext::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

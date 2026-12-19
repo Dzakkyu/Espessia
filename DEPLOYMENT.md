@@ -30,7 +30,10 @@ Set these production values:
 6. Run `npm ci && npm run build`.
 7. Run `php artisan config:cache && php artisan route:cache && php artisan view:cache`.
 8. Restart queue workers and PHP-FPM.
+9. Configure the Midtrans webhook URL to `/api/payments/midtrans/webhook`.
+10. Start queue workers with `php artisan queue:work --queue=notifications,default --tries=5 --timeout=90`.
 9. Verify `/up`, login, checkout, admin dashboard, and `/api-docs`.
+10. Verify `/health`, queue worker, WhatsApp provider, and Midtrans webhook.
 
 ## Database backup
 

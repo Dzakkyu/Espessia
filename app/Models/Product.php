@@ -11,7 +11,7 @@ class Product extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['flavor_name', 'description', 'base_price', 'color_hex', 'image_url', 'image_data', 'image_mime', 'is_available', 'type'];
+    protected $fillable = ['flavor_name', 'description', 'base_price', 'stock', 'color_hex', 'image_url', 'image_data', 'image_mime', 'is_available', 'type'];
 
     protected $hidden = ['image_data', 'image_mime'];
 

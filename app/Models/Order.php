@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Order extends Model
 {
-    protected $fillable = ['user_id', 'customer_name', 'customer_phone', 'order_code', 'delivery_method', 'pickup_point', 'total_amount', 'status'];
+    protected $fillable = ['user_id', 'customer_name', 'customer_phone', 'order_code', 'delivery_method', 'pickup_point', 'total_amount', 'status', 'payment_status', 'payment_method'];
 
     public function user(): BelongsTo
     {

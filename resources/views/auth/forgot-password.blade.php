@@ -24,7 +24,7 @@
 <main class="card">
     <h1>Lupa kata sandi</h1>
     <p>Masukkan email akun Anda untuk menerima tautan reset.</p>
-    @if(session('status'))<div class="status">{{ session('status') }}</div>@endif
+    @if(session('status'))<div class="status" role="status" aria-live="polite">{{ session('status') }}</div>@endif
     @if($errors->any())<div class="error">{{ $errors->first() }}</div>@endif
     <form method="post" action="{{ route('password.email') }}">
         @csrf

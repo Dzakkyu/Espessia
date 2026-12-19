@@ -21,6 +21,7 @@ class StoreProductRequest extends FormRequest
             'flavor_name' => ['required', 'string', 'min:2', 'max:100'],
             'description' => ['nullable', 'string', 'max:500'],
             'base_price' => ['required', 'numeric', 'min:0', 'max:1000000'],
+            'stock' => ['sometimes', 'integer', 'min:0', 'max:100000'],
             'color_hex' => ['required', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'type' => ['required', Rule::in(['default', 'custom'])],
             'is_available' => ['sometimes', 'boolean'],

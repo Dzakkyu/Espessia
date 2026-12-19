@@ -34,3 +34,5 @@ product_requirements_document_prd_espessia.md
 CLAUDE.md
 AGENTS.md
 database.sql
+test-results/
+playwright-report/

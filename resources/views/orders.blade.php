@@ -30,7 +30,7 @@
 @php($steps = ['menunggu', 'diproses', 'diantar', 'selesai'])
 @php($currentStep = array_search($order->status, $steps, true))
 <article class="order">
-<header class="order-head"><div><h2 class="code">#{{ $order->order_code }}</h2><p class="date">{{ $order->created_at->format('d M Y, H:i') }}</p></div><span class="status {{ $order->status === 'dibatalkan' ? 'cancelled' : '' }}">{{ $order->status }}</span></header>
+<header class="order-head"><div><h2 class="code">#{{ $order->order_code }}</h2><p class="date">{{ $order->created_at->format('d M Y, H:i') }}</p></div><span class="status {{ $order->status === 'dibatalkan' ? 'cancelled' : '' }}" role="status" aria-live="polite">{{ $order->status }}</span></header>
 <div class="order-body">
 <div class="details"><span>{{ $order->delivery_method === 'pickup' ? 'Ambil di titik kumpul' : 'Antar ke rumah' }}</span><span>{{ $order->pickup_point }}</span></div>
 <ul class="items">

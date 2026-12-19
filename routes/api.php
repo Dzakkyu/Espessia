@@ -5,10 +5,70 @@ use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ToppingController;
 use App\Http\Resources\OrderResource;
 use App\Models\Order;
+use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Topping;
+use App\Services\MidtransService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+
+Route::post('/payments/midtrans/webhook', function (Request $request, MidtransService $midtrans) {
+    $payload = $request->validate([
+        'order_id' => ['required', 'string', 'max:100'],
+        'status_code' => ['required', 'string', 'max:10'],
+        'gross_amount' => ['required', 'string', 'max:20'],
+        'signature_key' => ['required', 'string', 'size:128'],
+        'transaction_status' => ['required', 'string', 'max:30'],
+        'payment_type' => ['sometimes', 'string', 'max:50'],
+        'transaction_id' => ['sometimes', 'string', 'max:100'],
+    ]);
+
+    abort_unless($midtrans->isValidSignature($payload), 403);
+
+    $order = Order::where('order_code', $payload['order_id'])->firstOrFail();
+    $transactionStatus = $payload['transaction_status'];
+    $paymentStatus = match ($transactionStatus) {
+        'capture', 'settlement' => 'paid',
+        'pending' => 'pending',
+        'deny', 'cancel', 'expire', 'failure' => 'failed',
+        default => 'pending',
+    };
+
+    DB::transaction(function () use ($order, $payload, $paymentStatus, $transactionStatus): void {
+        $previousStatus = $order->status;
+        $order->update([
+            'payment_status' => $paymentStatus,
+            'payment_method' => 'midtrans',
+            'status' => in_array($transactionStatus, ['deny', 'cancel', 'expire', 'failure'], true)
+                ? 'dibatalkan'
+                : $order->status,
+        ]);
+
+        Payment::updateOrCreate(
+            ['order_id' => $order->id, 'provider_reference' => $payload['order_id']],
+            [
+                'provider' => 'midtrans',
+                'status' => $paymentStatus,
+                'gross_amount' => (int) $payload['gross_amount'],
+                'payment_type' => $payload['payment_type'] ?? null,
+                'transaction_id' => $payload['transaction_id'] ?? null,
+                'payload' => $payload,
+            ]
+        );
+
+        if (in_array($transactionStatus, ['deny', 'cancel', 'expire', 'failure'], true) && $previousStatus !== 'dibatalkan') {
+            foreach ($order->items()->with('product', 'toppings.topping')->get() as $item) {
+                $item->product?->increment('stock', (int) $item->quantity);
+                foreach ($item->toppings as $entry) {
+                    $entry->topping?->increment('stock');
+                }
+            }
+        }
+    });
+
+    return response()->json(['status' => 'accepted']);
+})->middleware('throttle:api-order');
 
 Route::middleware('web')->group(function (): void {
     Route::get('/products/{product}/image', function (Product $product) {

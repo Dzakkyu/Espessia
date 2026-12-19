@@ -20,7 +20,7 @@
 <body>
 <main class="card">
     <h1>Reset kata sandi</h1>
-    @if($errors->any())<div class="error">{{ $errors->first() }}</div>@endif
+    @if($errors->any())<div class="error" role="alert">{{ $errors->first() }}</div>@endif
     <form method="post" action="{{ route('password.update') }}">
         @csrf
         <input type="hidden" name="token" value="{{ $token }}">

@@ -15,7 +15,18 @@ class ProductController extends Controller
 {
     public function index(): JsonResponse
     {
-        return ProductResource::collection(Product::paginate(50));
+        $products = Product::paginate(50);
+
+        return response()->json([
+            'data' => ProductResource::collection($products)->resolve(),
+            'links' => $products->linkCollection(),
+            'meta' => [
+                'current_page' => $products->currentPage(),
+                'last_page' => $products->lastPage(),
+                'per_page' => $products->perPage(),
+                'total' => $products->total(),
+            ],
+        ]);
     }
 
     public function store(StoreProductRequest $request): JsonResponse
@@ -53,6 +64,7 @@ class ProductController extends Controller
     private function save(Request $request, Product $product): Product
     {
         $data = $request->validated();
+        $data['stock'] = (int) ($data['stock'] ?? $product->stock ?? 100);
         $data['base_price'] = (int) round((float) ($data['base_price'] ?? $product->base_price));
         $data['description'] ??= '';
         if ($request->hasFile('image')) {

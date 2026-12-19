@@ -15,7 +15,18 @@ class ToppingController extends Controller
 {
     public function index(): JsonResponse
     {
-        return ToppingResource::collection(Topping::paginate(50));
+        $toppings = Topping::paginate(50);
+
+        return response()->json([
+            'data' => ToppingResource::collection($toppings)->resolve(),
+            'links' => $toppings->linkCollection(),
+            'meta' => [
+                'current_page' => $toppings->currentPage(),
+                'last_page' => $toppings->lastPage(),
+                'per_page' => $toppings->perPage(),
+                'total' => $toppings->total(),
+            ],
+        ]);
     }
 
     public function store(StoreToppingRequest $request): JsonResponse
@@ -56,6 +67,7 @@ class ToppingController extends Controller
     private function save(Request $request, Topping $topping): Topping
     {
         $data = $request->validated();
+        $data['stock'] = (int) ($data['stock'] ?? $topping->stock ?? 100);
         $data['price'] = (int) round((float) ($data['price'] ?? $topping->price));
         if ($request->hasFile('image')) {
             $image = $request->file('image');

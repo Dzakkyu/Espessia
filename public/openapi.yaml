@@ -6,6 +6,37 @@ info:
 servers:
   - url: /api
 paths:
+  /payments/midtrans/webhook:
+    post:
+      tags: [Payments]
+      summary: Terima notifikasi pembayaran Midtrans
+      description: Memerlukan signature_key SHA-512 yang valid.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [order_id, status_code, gross_amount, signature_key, transaction_status]
+              properties:
+                order_id:
+                  type: string
+                status_code:
+                  type: string
+                gross_amount:
+                  type: string
+                signature_key:
+                  type: string
+                  minLength: 128
+                  maxLength: 128
+                transaction_status:
+                  type: string
+                  enum: [capture, settlement, pending, deny, cancel, expire, failure]
+      responses:
+        '200':
+          description: Notifikasi diterima
+        '403':
+          description: Signature tidak valid
   /health:
     get:
       tags: [Operations]
@@ -39,6 +70,22 @@ paths:
       responses:
         '201':
           description: Pesanan berhasil dibuat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  order_code:
+                    type: string
+                  payment_status:
+                    type: string
+                    enum: [pending, paid, failed]
+                  snap_token:
+                    type: string
+                    nullable: true
+                  payment_url:
+                    type: string
+                    nullable: true
         '401':
           $ref: '#/components/responses/Unauthorized'
         '422':
@@ -239,6 +286,10 @@ components:
           type: integer
           minimum: 0
           maximum: 1000000
+        stock:
+          type: integer
+          minimum: 0
+          maximum: 100000
         color_hex:
           type: string
           pattern: '^#[0-9a-fA-F]{6}$'
@@ -261,6 +312,10 @@ components:
           type: string
           enum: [topping, sauce, side]
         price:
+          type: integer
+          minimum: 0
+          maximum: 100000
+        stock:
           type: integer
           minimum: 0
           maximum: 100000

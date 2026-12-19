@@ -8,12 +8,15 @@ use App\Http\Requests\RegisterRequest;
 use App\Http\Requests\UpdateOrderStatusRequest;
 use App\Http\Resources\ProductResource;
 use App\Http\Resources\ToppingResource;
+use App\Jobs\SendWhatsAppNotification;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderItemTopping;
 use App\Models\Product;
 use App\Models\Topping;
 use App\Models\User;
+use App\Notifications\OrderWhatsAppNotification;
+use App\Services\MidtransService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -111,6 +114,11 @@ class EspessiaController extends Controller
                 $user->forceFill([
                     'password' => Hash::make($password),
                 ])->save();
+                $message = 'Kata sandi akun Espessia Anda berhasil diperbarui.';
+                $user->notify(new OrderWhatsAppNotification('ACCOUNT', $message));
+                if ($user->phone) {
+                    SendWhatsAppNotification::dispatch($user->phone, $message);
+                }
             }
         );
 
@@ -122,9 +130,9 @@ class EspessiaController extends Controller
     public function menu(): JsonResponse
     {
         $menu = Cache::remember('espessia.menu', now()->addMinutes(10), fn (): array => [
-            'products' => Product::where('is_available', true)->where('type', 'custom')->get(),
-            'default_products' => Product::where('is_available', true)->where('type', 'default')->get(),
-            'toppings' => Topping::where('is_available', true)->get(),
+            'products' => Product::where('is_available', true)->where('stock', '>', 0)->where('type', 'custom')->get(),
+            'default_products' => Product::where('is_available', true)->where('stock', '>', 0)->where('type', 'default')->get(),
+            'toppings' => Topping::where('is_available', true)->where('stock', '>', 0)->get(),
         ]);
 
         return response()->json([
@@ -139,12 +147,15 @@ class EspessiaController extends Controller
         Gate::authorize('create', Order::class);
         $data = $request->validated();
         $productIds = collect($data['items'])->pluck('product_id')->unique();
-        $products = Product::whereIn('id', $productIds)->where('is_available', true)->get()->keyBy('id');
+        $products = Product::whereIn('id', $productIds)->where('is_available', true)->lockForUpdate()->get()->keyBy('id');
         if ($products->count() !== $productIds->count()) {
             throw ValidationException::withMessages(['items' => 'Satu atau lebih produk tidak tersedia.']);
         }
         foreach ($data['items'] as $line) {
             $product = $products->get($line['product_id']);
+            if ((int) $product->stock < (int) $line['quantity']) {
+                throw ValidationException::withMessages(['items' => 'Stok produk '.$product->flavor_name.' tidak mencukupi.']);
+            }
             if ($product->type === 'default' && ! empty($line['topping_ids'])) {
                 throw ValidationException::withMessages(['items' => 'Produk siap jual tidak menerima topping kustom.']);
             }
@@ -153,19 +164,29 @@ class EspessiaController extends Controller
             }
         }
         $toppingIds = collect($data['items'])->flatMap(fn (array $item): array => $item['topping_ids'] ?? [])->unique();
-        $availableToppingIds = Topping::whereIn('id', $toppingIds)->where('is_available', true)->pluck('id')->all();
+        $availableToppings = Topping::whereIn('id', $toppingIds)->where('is_available', true)->lockForUpdate()->get()->keyBy('id');
+        $availableToppingIds = $availableToppings->keys()->all();
         if (count($availableToppingIds) !== $toppingIds->count()) {
             throw ValidationException::withMessages(['items' => 'Satu atau lebih topping tidak tersedia.']);
         }
-        $order = DB::transaction(function () use ($data, $request, $products): Order {
-            $order = Order::create(['user_id' => $request->user()?->id, 'customer_name' => $data['customer_name'], 'customer_phone' => $data['customer_phone'], 'order_code' => 'ESP-'.now()->format('Ymd').'-'.Str::upper(Str::random(5)), 'delivery_method' => $data['delivery_method'], 'pickup_point' => $data['delivery_method'] === 'delivery' ? $data['home_address'] : $data['pickup_point'], 'total_amount' => 0, 'status' => 'menunggu']);
+        foreach ($data['items'] as $line) {
+            foreach ($line['topping_ids'] ?? [] as $toppingId) {
+                if ((int) $availableToppings->get($toppingId)->stock < 1) {
+                    throw ValidationException::withMessages(['items' => 'Stok topping tidak mencukupi.']);
+                }
+            }
+        }
+        $order = DB::transaction(function () use ($data, $request, $products, $availableToppings): Order {
+            $order = Order::create(['user_id' => $request->user()?->id, 'customer_name' => $data['customer_name'], 'customer_phone' => $data['customer_phone'], 'order_code' => 'ESP-'.now()->format('Ymd').'-'.Str::upper(Str::random(5)), 'delivery_method' => $data['delivery_method'], 'pickup_point' => $data['delivery_method'] === 'delivery' ? $data['home_address'] : $data['pickup_point'], 'total_amount' => 0, 'status' => 'menunggu', 'payment_status' => 'pending', 'payment_method' => 'midtrans']);
             $total = 0;
             foreach ($data['items'] as $line) {
                 $product = $products->get($line['product_id']);
+                $product->decrement('stock', (int) $line['quantity']);
                 $item = OrderItem::create(['order_id' => $order->id, 'product_id' => $product->id, 'quantity' => $line['quantity'], 'unit_base_price' => $product->base_price, 'subtotal' => $product->base_price * $line['quantity']]);
                 $total += $product->base_price * $line['quantity'];
-                $toppings = Topping::whereIn('id', $line['topping_ids'] ?? [])->where('is_available', true)->get();
-                foreach ($toppings as $topping) {
+                foreach ($line['topping_ids'] ?? [] as $toppingId) {
+                    $topping = $availableToppings->get($toppingId);
+                    $topping->decrement('stock');
                     OrderItemTopping::create(['order_item_id' => $item->id, 'topping_id' => $topping->id, 'unit_topping_price' => $topping->price]);
                     $total += $topping->price;
                 }
@@ -175,7 +196,17 @@ class EspessiaController extends Controller
             return $order;
         });
 
-        return response()->json(['order_code' => $order->order_code], 201);
+        $midtrans = app(MidtransService::class)->createTransaction($order);
+        $message = 'Pesanan '.$order->order_code.' berhasil dibuat. Total Rp '.number_format($order->total_amount, 0, ',', '.').'.';
+        $request->user()?->notify(new OrderWhatsAppNotification($order->order_code, $message));
+        SendWhatsAppNotification::dispatch($order->customer_phone, $message);
+
+        return response()->json([
+            'order_code' => $order->order_code,
+            'payment_status' => $order->payment_status,
+            'snap_token' => $midtrans['transaction']['token'] ?? null,
+            'payment_url' => $midtrans['transaction']['redirect_url'] ?? null,
+        ], 201);
     }
 
     public function myOrders(Request $request): View
@@ -231,7 +262,25 @@ class EspessiaController extends Controller
     {
         Gate::authorize('update', $order);
         $data = $request->validated();
+        $previousStatus = $order->status;
         $order->update($data);
+        if ($previousStatus !== 'dibatalkan' && $data['status'] === 'dibatalkan') {
+            DB::transaction(function () use ($order): void {
+                foreach ($order->items()->with('product', 'toppings.topping')->get() as $item) {
+                    if ($item->product) {
+                        $item->product->increment('stock', (int) $item->quantity);
+                    }
+                    foreach ($item->toppings as $entry) {
+                        if ($entry->topping) {
+                            $entry->topping->increment('stock');
+                        }
+                    }
+                }
+            });
+        }
+        $message = 'Pesanan '.$order->order_code.' status diperbarui menjadi '.$data['status'].'.';
+        $order->user?->notify(new OrderWhatsAppNotification($order->order_code, $message));
+        SendWhatsAppNotification::dispatch($order->customer_phone, $message);
 
         return response()->json($order);
     }
