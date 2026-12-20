@@ -33,6 +33,9 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('api-order', fn (Request $request): Limit => Limit::perMinute(10)->by($request->user()?->id ?: $request->ip()));
         RateLimiter::for('api-seller-read', fn (Request $request): Limit => Limit::perMinute(60)->by($request->user()?->id ?: $request->ip()));
         RateLimiter::for('api-seller-write', fn (Request $request): Limit => Limit::perMinute(30)->by($request->user()?->id ?: $request->ip()));
+        RateLimiter::for('iot-telemetry', fn (Request $request): Limit => Limit::perMinute(120)->by(
+            $request->bearerToken() ?: $request->ip()
+        ));
 
         Event::listen(JobFailed::class, function (JobFailed $event): void {
             Log::error('Queued job failed', [

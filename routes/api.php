@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\EspessiaController;
+use App\Http\Controllers\FreezerController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ToppingController;
 use App\Http\Resources\OrderResource;
@@ -12,6 +13,10 @@ use App\Services\MidtransService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+
+Route::post('/iot/telemetry', [FreezerController::class, 'telemetry'])->middleware('throttle:iot-telemetry');
+Route::get('/iot/commands/pending', [FreezerController::class, 'pendingCommands'])->middleware('throttle:iot-telemetry');
+Route::post('/iot/commands/{freezerCommand}/ack', [FreezerController::class, 'acknowledge'])->middleware('throttle:iot-telemetry');
 
 Route::post('/payments/midtrans/webhook', function (Request $request, MidtransService $midtrans) {
     $payload = $request->validate([
@@ -99,6 +104,28 @@ Route::middleware('web')->group(function (): void {
         )->response()->header('Cache-Control', 'no-store'))->middleware('throttle:api-seller-read');
 
         Route::middleware('seller')->group(function (): void {
+            Route::middleware('throttle:api-seller-read')->group(function (): void {
+                Route::get('/admin/iot/devices', [FreezerController::class, 'index']);
+                Route::get('/admin/iot/devices/{freezerDevice}', [FreezerController::class, 'status']);
+            });
+            Route::middleware('throttle:api-seller-write')->group(function (): void {
+                Route::post('/admin/iot/devices', [FreezerController::class, 'store']);
+                Route::patch('/admin/iot/devices/{freezerDevice}', [FreezerController::class, 'updateConfig']);
+                Route::post('/admin/iot/devices/{freezerDevice}/restart', [FreezerController::class, 'restart']);
+                Route::post('/admin/iot/devices/{freezerDevice}/rotate-token', [FreezerController::class, 'rotateToken']);
+                Route::delete('/admin/iot/devices/{freezerDevice}', [FreezerController::class, 'destroy']);
+            });
+            Route::middleware('throttle:api-seller-read')->group(function (): void {
+                Route::get('/iot/devices', [FreezerController::class, 'index']);
+                Route::get('/iot/devices/{freezerDevice}', [FreezerController::class, 'status']);
+            });
+            Route::middleware('throttle:api-seller-write')->group(function (): void {
+                Route::post('/iot/devices', [FreezerController::class, 'store']);
+                Route::patch('/iot/devices/{freezerDevice}', [FreezerController::class, 'updateConfig']);
+                Route::post('/iot/devices/{freezerDevice}/restart', [FreezerController::class, 'restart']);
+                Route::post('/iot/devices/{freezerDevice}/rotate-token', [FreezerController::class, 'rotateToken']);
+                Route::delete('/iot/devices/{freezerDevice}', [FreezerController::class, 'destroy']);
+            });
             Route::middleware('throttle:api-seller-read')->group(function (): void {
                 Route::get('/admin/dashboard', [EspessiaController::class, 'dashboard']);
                 Route::get('/admin/orders', fn () => OrderResource::collection(

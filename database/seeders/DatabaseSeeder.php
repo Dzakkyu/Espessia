@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\FreezerDevice;
 use App\Models\Product;
 use App\Models\Topping;
 use App\Models\User;
@@ -11,7 +12,18 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        User::updateOrCreate(['email' => 'admin@espessia.com'], ['name' => 'Admin Espessia', 'phone' => '081234567890', 'role' => 'penjual', 'password' => 'admin123']);
+        $seller = User::updateOrCreate(['email' => 'admin@espessia.com'], ['name' => 'Admin Espessia', 'phone' => '081234567890', 'role' => 'penjual', 'password' => 'admin123']);
+        FreezerDevice::updateOrCreate(
+            ['serial_number' => 'ESP32-FREEZER-01'],
+            [
+                'user_id' => $seller->id,
+                'name' => 'Freezer Utama',
+                'api_token_hash' => hash('sha256', 'espessia-demo-freezer-token'),
+                'target_temperature' => -12,
+                'hysteresis' => 1.5,
+                'is_online' => false,
+            ]
+        );
         User::updateOrCreate(['email' => 'budi@gmail.com'], ['name' => 'Budi Santoso', 'phone' => '081234567891', 'role' => 'pembeli', 'password' => 'budi123']);
 
         foreach ([
