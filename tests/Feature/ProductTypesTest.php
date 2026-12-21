@@ -4,6 +4,7 @@ use App\Models\Product;
 use App\Models\Topping;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 
 uses(RefreshDatabase::class);
 
@@ -14,6 +15,17 @@ test('menu separates ready-made products from custom builder flavors', function 
     $this->getJson('/api/menu')->assertOk()
         ->assertJsonPath('products.0.id', $custom->id)
         ->assertJsonPath('default_products.0.id', $readyMade->id);
+});
+
+test('menu replaces legacy cached model collections with serializable arrays', function () {
+    $product = Product::create(['flavor_name' => 'Vanila', 'description' => 'Rasa dasar', 'base_price' => 6000, 'color_hex' => '#fff0d7', 'type' => 'custom', 'is_available' => true]);
+    Cache::put('espessia.menu', ['products' => collect([$product]), 'default_products' => [], 'toppings' => []]);
+
+    $this->getJson('/api/menu')
+        ->assertOk()
+        ->assertJsonPath('products.0.id', $product->id);
+
+    expect(Cache::get('espessia.menu')['products'][0])->toBeArray();
 });
 
 test('ready-made product can be ordered without custom toppings', function () {

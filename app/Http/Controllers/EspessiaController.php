@@ -129,16 +129,36 @@ class EspessiaController extends Controller
 
     public function menu(): JsonResponse
     {
-        $menu = Cache::remember('espessia.menu', now()->addMinutes(10), fn (): array => [
-            'products' => Product::where('is_available', true)->where('stock', '>', 0)->where('type', 'custom')->get(),
-            'default_products' => Product::where('is_available', true)->where('stock', '>', 0)->where('type', 'default')->get(),
-            'toppings' => Topping::where('is_available', true)->where('stock', '>', 0)->get(),
-        ]);
+        $menu = Cache::get('espessia.menu');
+        $menuKeys = ['products', 'default_products', 'toppings'];
+        $validCache = is_array($menu);
+        foreach ($menuKeys as $key) {
+            if (! is_array($menu[$key] ?? null)) {
+                $validCache = false;
+                break;
+            }
+
+            foreach ($menu[$key] as $item) {
+                if (! is_array($item)) {
+                    $validCache = false;
+                    break 2;
+                }
+            }
+        }
+
+        if (! $validCache) {
+            Cache::forget('espessia.menu');
+            $menu = Cache::remember('espessia.menu', now()->addMinutes(10), fn (): array => [
+                'products' => Product::where('is_available', true)->where('stock', '>', 0)->where('type', 'custom')->get()->toArray(),
+                'default_products' => Product::where('is_available', true)->where('stock', '>', 0)->where('type', 'default')->get()->toArray(),
+                'toppings' => Topping::where('is_available', true)->where('stock', '>', 0)->get()->toArray(),
+            ]);
+        }
 
         return response()->json([
-            'products' => ProductResource::collection($menu['products'])->resolve(),
-            'default_products' => ProductResource::collection($menu['default_products'])->resolve(),
-            'toppings' => ToppingResource::collection($menu['toppings'])->resolve(),
+            'products' => ProductResource::collection(Product::hydrate($menu['products']))->resolve(),
+            'default_products' => ProductResource::collection(Product::hydrate($menu['default_products']))->resolve(),
+            'toppings' => ToppingResource::collection(Topping::hydrate($menu['toppings']))->resolve(),
         ]);
     }
 

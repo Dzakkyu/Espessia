@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Reset Kata Sandi | Espessia</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
     <style>
         :root{font-family:Fredoka,sans-serif;background:#fff8f0;color:#0f3b3e}
         body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px}
@@ -16,6 +19,7 @@
         button{border:0;border-radius:999px;padding:12px 18px;background:#0d6a6e;color:#fff;font-weight:700;margin-top:18px}
         .error{color:#a84439;font-size:13px}
     </style>
+    <link rel="stylesheet" href="{{ asset('css/espessia-design.css') }}?v=3">
 </head>
 <body>
 <main class="card">
